@@ -10,9 +10,9 @@ use Illuminate\Console\Command;
 use Illuminate\Database\Connection;
 use Illuminate\Database\DatabaseManager;
 
-class ClickhouseOutgoingSmsTestsCommand extends Command
+class TmpClickHouseSendingPhonesTests extends Command
 {
-    protected $signature = 'clickhouse:outgoing-sms-tests
+    protected $signature = 'tmp:clickhouse:sending-phones-tests
         {--table=outgoing_sms : Table name}
         {--accounts=1000 : Unique accounts count}
         {--senders=100 : Unique senders count}
@@ -75,8 +75,7 @@ class ClickhouseOutgoingSmsTestsCommand extends Command
                 ;
             ");
             $this->pg->statement("
-                CREATE INDEX IF NOT EXISTS {$table}_idx_main
-                ON $table (created_at, phone, account_id, sender, gateway);
+                DROP INDEX IF EXISTS {$table}_idx_main;
             ");
         } else {
             $this->ch->statement("
@@ -212,6 +211,13 @@ class ClickhouseOutgoingSmsTestsCommand extends Command
         $duration = round(microtime(true) - $startTime, 2);
         $this->info("✅ Finished $label data generating for " . count($months) . " months in {$duration}s");
 
+        if ($pg) {
+            $this->pg->statement("
+                CREATE INDEX IF NOT EXISTS {$table}_idx_main
+                ON $table (created_at, phone, account_id, sender, gateway);
+            ");
+        }
+
         // --- Statistics & metrics ---
         if ($pg) {
             $count = $this->pg->select("SELECT COUNT(*) AS cnt FROM $table")[0]->cnt;
@@ -298,7 +304,7 @@ class ClickhouseOutgoingSmsTestsCommand extends Command
                 );
 
                 $this->runQuery(
-                    "Counts by phone (sorted) for {$p['label']}",
+                    "Counts by phone (top-N) for {$p['label']}",
                     "SELECT phone, COUNT(*) AS cnt
                      FROM $table
                      WHERE $timeFilter $phoneFilter
@@ -325,7 +331,7 @@ class ClickhouseOutgoingSmsTestsCommand extends Command
                 );
 
                 $this->runQuery(
-                    "Counts by account and phone (sorted) for {$p['label']}",
+                    "Counts by account and phone (top-N) for {$p['label']}",
                     "SELECT account_id, phone, COUNT(*) AS cnt
                      FROM $table
                      WHERE $timeFilter
@@ -344,7 +350,7 @@ class ClickhouseOutgoingSmsTestsCommand extends Command
                 );
 
                 $this->runQuery(
-                    "Unique phones count by account (sorted) for {$p['label']}",
+                    "Unique phones count by account (top-N) for {$p['label']}",
                     "SELECT account_id, COUNT(DISTINCT phone) AS cnt
                      FROM $table
                      WHERE $timeFilter
@@ -363,7 +369,7 @@ class ClickhouseOutgoingSmsTestsCommand extends Command
                 );
 
                 $this->runQuery(
-                    "Counts by gateway, sender and phone (sorted) for {$p['label']}",
+                    "Counts by gateway, sender and phone (top-N) for {$p['label']}",
                     "SELECT gateway, sender, phone, COUNT(*) AS cnt
                      FROM $table
                      WHERE $timeFilter
@@ -382,7 +388,7 @@ class ClickhouseOutgoingSmsTestsCommand extends Command
                 );
 
                 $this->runQuery(
-                    "Unique phones count by gateway and sender (sorted) for {$p['label']}",
+                    "Unique phones count by gateway and sender (top-N) for {$p['label']}",
                     "SELECT gateway, sender, COUNT(DISTINCT phone) AS cnt
                      FROM $table
                      WHERE $timeFilter
@@ -401,7 +407,7 @@ class ClickhouseOutgoingSmsTestsCommand extends Command
                 );
 
                 $this->runQuery(
-                    "Counts by phone (sorted) for {$p['label']}",
+                    "Counts by phone (top-N) for {$p['label']}",
                     "SELECT phone, count() AS cnt
                      FROM $table
                      WHERE $timeFilter $phoneFilter
@@ -428,7 +434,7 @@ class ClickhouseOutgoingSmsTestsCommand extends Command
                 );
 
                 $this->runQuery(
-                    "Counts by account and phone (sorted) for {$p['label']}",
+                    "Counts by account and phone (top-N) for {$p['label']}",
                     "SELECT account_id, phone, count() AS cnt
                      FROM $table
                      WHERE $timeFilter
@@ -447,7 +453,7 @@ class ClickhouseOutgoingSmsTestsCommand extends Command
                 );
 
                 $this->runQuery(
-                    "Unique phones count by account (sorted) for {$p['label']}",
+                    "Unique phones count by account (top-N) for {$p['label']}",
                     "SELECT account_id, countDistinct(phone) AS cnt
                      FROM $table
                      WHERE $timeFilter
@@ -466,7 +472,7 @@ class ClickhouseOutgoingSmsTestsCommand extends Command
                 );
 
                 $this->runQuery(
-                    "Counts by gateway, sender and phone (sorted) for {$p['label']}",
+                    "Counts by gateway, sender and phone (top-N) for {$p['label']}",
                     "SELECT gateway, sender, count() AS cnt
                      FROM $table
                      WHERE $timeFilter
@@ -485,7 +491,7 @@ class ClickhouseOutgoingSmsTestsCommand extends Command
                 );
 
                 $this->runQuery(
-                    "Unique phones count by gateway and sender (sorted) for {$p['label']}",
+                    "Unique phones count by gateway and sender (top-N) for {$p['label']}",
                     "SELECT gateway, sender, countDistinct(phone) AS cnt
                      FROM $table
                      WHERE $timeFilter
